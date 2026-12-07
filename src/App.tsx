@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { MapPin, MagnifyingGlass } from '@phosphor-icons/react'
 import { dicts, getList, getText, loadLang, saveLang, type Lang } from './i18n'
-import { CookieBar, Faq, FinalCta, Header, LegalDialog, LeadForm, Pricing, SiteFooter, useLead } from './Shared'
+import { CookieBar, Faq, FinalCta, Header, LegalDialog, Pricing, SiteFooter, useLead } from './Shared'
 
 type Job = { title: string; company: string; meta: string; salary: string; reply: string; tag: string }
 type Item = { title: string; text: string }
