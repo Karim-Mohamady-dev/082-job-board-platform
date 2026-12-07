@@ -1,131 +1,197 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Bookmark, Briefcase, Globe, MagnifyingGlass, MapPin } from '@phosphor-icons/react'
-import { t, type Lang } from './i18n'
-import { companies, jobs as seedJobs, type Application, type Job, type JobType } from './data'
+import { useEffect, useState, type FormEvent } from 'react'
+import { MapPin, MagnifyingGlass } from '@phosphor-icons/react'
+import { dicts, getList, getText, loadLang, saveLang, type Lang } from './i18n'
+import { CookieBar, Faq, FinalCta, Header, LegalDialog, LeadForm, Pricing, SiteFooter, useLead } from './Shared'
 
-const KEY = 'careerboard-lang'
-const STORE_APP = 'careerboard-apps-v1'
-const STORE_SAVED = 'careerboard-saved-v1'
-const TYPES: JobType[] = ['fullTime', 'partTime', 'remote']
+type Job = { title: string; company: string; meta: string; salary: string; reply: string; tag: string }
+type Item = { title: string; text: string }
+type Stat = { value: string; label: string }
+type Quote = { quote: string; name: string; role: string; avatar: string }
+
+const KEY = '082-lang'
+const COOKIE = '082-cookie'
 
 export default function App() {
-  const [lang, setLang] = useState<Lang>(() => (localStorage.getItem(KEY) === 'ar' ? 'ar' : 'en'))
-  const [tab, setTab] = useState<'jobs' | 'saved' | 'applications'>('jobs')
-  const [apps, setApps] = useState<Application[]>(() => { try { const r = localStorage.getItem(STORE_APP); return r ? JSON.parse(r) as Application[] : [] } catch { return [] } })
-  const [saved, setSaved] = useState<string[]>(() => { try { const r = localStorage.getItem(STORE_SAVED); return r ? JSON.parse(r) as string[] : [] } catch { return [] } })
-  const [q, setQ] = useState('')
-  const [loc, setLoc] = useState('all')
-  const [type, setType] = useState<'all' | JobType>('all')
-  const [selected, setSelected] = useState<Job | null>(null)
-  const [company, setCompany] = useState<string | null>(null)
-  const [showApply, setShowApply] = useState(false)
-  const [notice, setNotice] = useState('')
-  const [form, setForm] = useState({ name: '', email: '', resume: '', cover: '' })
-  const [errors, setErrors] = useState<Record<string, string>>({})
-  useEffect(() => { document.documentElement.lang = lang; document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'; localStorage.setItem(KEY, lang) }, [lang])
-  useEffect(() => { localStorage.setItem(STORE_APP, JSON.stringify(apps)) }, [apps])
-  useEffect(() => { localStorage.setItem(STORE_SAVED, JSON.stringify(saved)) }, [saved])
-  const tr = (k: string) => t(lang, k)
-  const locations = useMemo(() => [...new Set(seedJobs.map(j => j.location))], [])
-  const filtered = useMemo(() => seedJobs.filter(j => (loc === 'all' || j.location === loc) && (type === 'all' || j.type === type) && (q.trim() === '' || (j.title + j.company + j.skills.join(' ')).toLowerCase().includes(q.toLowerCase()))), [q, loc, type])
-  const toggleSave = (id: string) => setSaved(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id])
-  const submit = () => {
-    const e: Record<string, string> = {}
-    if (!selected) return
-    if (!form.name.trim()) e.name = tr('nameReq')
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) e.email = tr('emailReq')
-    if (!form.resume.trim()) e.resume = tr('resumeReq')
-    setErrors(e); if (Object.keys(e).length) return
-    setApps([{ id: `a${Date.now()}`, jobId: selected.id, jobTitle: selected.title, company: selected.company, name: form.name.trim(), email: form.email.trim(), date: new Date().toISOString().slice(0, 10) }, ...apps])
-    setForm({ name: '', email: '', resume: '', cover: '' }); setShowApply(false); setNotice(tr('applied'))
+  const [lang, setLang] = useState<Lang>(() => loadLang(KEY))
+  const dict = dicts[lang]
+  const t = (k: string) => getText(dict, k)
+  const list = <T,>(k: string) => getList<T>(dict, k)
+  const lead = useLead(t)
+  const [legal, setLegal] = useState<'' | 'privacy' | 'terms'>('')
+  const [cookieOpen, setCookieOpen] = useState(() => { try { return !localStorage.getItem(COOKIE) } catch { return true } })
+  const [role, setRole] = useState('')
+  const [city, setCity] = useState('')
+  useEffect(() => {
+    document.documentElement.lang = lang
+    document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr'
+    saveLang(KEY, lang)
+  }, [lang])
+  function closeCookie(c: string) { try { localStorage.setItem(COOKIE, c) } catch { /* ignore */ } setCookieOpen(false) }
+  function search(e: FormEvent) {
+    e.preventDefault()
+    document.getElementById('jobs')?.scrollIntoView({ behavior: 'smooth' })
   }
-  const jobCard = (j: Job) => (
-    <article key={j.id} className="flex h-full flex-col rounded-2xl border border-[#e3e3e3] p-4">
-      <div className="flex items-start justify-between gap-2">
-        <span className="caption-4 rounded-full bg-[#EFF6FF] px-3 py-1 text-[#1D4ED8]">{tr(j.type)}</span>
-        <button onClick={() => toggleSave(j.id)} aria-label={tr('saved')} aria-pressed={saved.includes(j.id)} className="motion-hover rounded-full p-2 hover:bg-[#f5f5f5] active:scale-[0.98]"><Bookmark size={20} weight={saved.includes(j.id) ? 'fill' : 'regular'} className={saved.includes(j.id) ? 'text-[#1D4ED8]' : ''} /></button>
-      </div>
-      <h3 className="title-2 mt-3 font-semibold">{j.title}</h3>
-      <p className="body-6 mt-1 flex items-center gap-1 text-[#555]"><Briefcase size={14} />{j.company} · <MapPin size={14} />{j.location}</p>
-      <p className="body-5 mt-3">${j.salaryMin.toLocaleString()} – ${j.salaryMax.toLocaleString()} / {lang === 'ar' ? 'شهر' : 'month'} · {j.experience} {tr('years')} {tr('experience')}</p>
-      <div className="mt-3 flex flex-wrap gap-2">{j.skills.map(s => <span key={s} className="caption-4 rounded-full bg-[#f5f5f5] px-2 py-1">{s}</span>)}</div>
-      <div className="mt-4 flex gap-2"><button onClick={() => { setSelected(j); setCompany(null); setShowApply(false) }} className="button-sm motion-hover flex-1 rounded-xl bg-[#181818] px-3 py-2 text-white active:scale-[0.98]">{tr('viewDetails')}</button><button onClick={() => { setSelected(j); setShowApply(true) }} className="button-sm motion-hover flex-1 rounded-xl bg-[#1D4ED8] px-3 py-2 text-white active:scale-[0.98]">{tr('apply')}</button></div>
-    </article>
-  )
-  const co = company ? companies[company] : null
+
+  const jobs = list<Job>('jobs.rows')
+  const stats = list<Stat>('stats.items')
+  const problems = list<Item>('problem.items')
+  const features = list<Item>('features.items')
+  const steps = list<Item>('steps.items')
+  const quotes = list<Quote>('social.items')
+  const nav = [
+    { href: '#jobs', label: t('nav.product') },
+    { href: '#features', label: t('nav.features') },
+    { href: '#how', label: t('nav.how') },
+    { href: '#pricing', label: t('nav.pricing') },
+    { href: '#faq', label: t('nav.faq') },
+  ]
+
   return (
-    <div className="min-h-screen bg-white text-[#181818]">
-      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:p-2 focus:bg-white">Skip</a>
-      <header className="sticky top-4 z-20 mx-auto max-w-6xl px-4">
-        <nav className="flex items-center justify-between gap-4 rounded-2xl border border-[#e3e3e3] bg-white/90 px-4 py-3 shadow-sm backdrop-blur">
-          <span className="title-1 flex items-center gap-2 font-semibold"><Briefcase size={22} className="text-[#1D4ED8]" />{tr('appName')}</span>
-          <div className="hidden items-center gap-2 md:flex">
-            {([['jobs', tr('jobs')], ['saved', `${tr('saved')} (${saved.length})`], ['applications', `${tr('myApplications')} (${apps.length})`]] as const).map(([id, label]) => <button key={id} onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined} className={`button-sm motion-hover rounded-full px-4 py-2 active:scale-[0.98] ${tab === id ? 'bg-[#181818] text-white' : 'text-[#555] hover:bg-[#f5f5f5]'}`}>{label}</button>)}
-          </div>
-          <button onClick={() => setLang(lang === 'en' ? 'ar' : 'en')} className="button-sm motion-hover flex items-center gap-2 rounded-full border border-[#e3e3e3] px-3 py-2 active:scale-[0.98]"><Globe size={16} />{tr('langSwitch')}</button>
-        </nav>
-        <div className="mt-4 flex gap-2 overflow-x-auto md:hidden">
-          {([['jobs', tr('jobs')], ['saved', tr('saved')], ['applications', tr('myApplications')]] as const).map(([id, label]) => <button key={id} onClick={() => setTab(id)} className={`button-sm shrink-0 rounded-full px-4 py-2 ${tab === id ? 'bg-[#181818] text-white' : 'border border-[#e3e3e3]'}`}>{label}</button>)}
-        </div>
-      </header>
-      <main id="main" className="mx-auto max-w-6xl px-4 pb-16">
-        <section className="pt-12 pb-8">
-          <h1 className="heading-1 hero-gradient max-w-[680px]">{tr('heroTitle')}</h1>
-          <p className="body-3 mt-4 max-w-[680px] text-[#555]">{tr('heroSub')}</p>
-          {notice && <p role="status" className="caption-2 mt-3 text-[#0F766E]">{notice}</p>}
-        </section>
-        {tab === 'jobs' && (
-          <section>
-            <div className="flex flex-wrap gap-2">
-              <div className="flex flex-1 items-center gap-2 rounded-xl border border-[#e3e3e3] px-3 py-2 min-w-52"><MagnifyingGlass size={16} /><input value={q} onChange={e => setQ(e.target.value)} placeholder={tr('searchPh')} aria-label={tr('searchPh')} className="w-full bg-transparent text-sm outline-none" /></div>
-              <select value={loc} onChange={e => setLoc(e.target.value)} aria-label={tr('location')} className="button-sm rounded-xl border border-[#e3e3e3] px-3 py-2"><option value="all">{tr('allLocations')}</option>{locations.map(l => <option key={l} value={l}>{l}</option>)}</select>
-              <select value={type} onChange={e => setType(e.target.value as 'all' | JobType)} aria-label={tr('jobType')} className="button-sm rounded-xl border border-[#e3e3e3] px-3 py-2"><option value="all">{tr('allTypes')}</option>{TYPES.map(x => <option key={x} value={x}>{tr(x)}</option>)}</select>
-              {(q || loc !== 'all' || type !== 'all') && <button onClick={() => { setQ(''); setLoc('all'); setType('all') }} className="button-sm rounded-xl border border-[#e3e3e3] px-3 py-2">{tr('clearFilters')}</button>}
+    <div id="top" className="min-h-screen bg-paper text-ink">
+      <Header t={t} list={list} lang={lang} setLang={setLang} brand="Shortlist" nav={nav} />
+      <main>
+        <section className="beam border-b border-line">
+          <div className="mx-auto max-w-6xl px-5 pt-16 pb-10 lg:pt-24">
+            <div className="max-w-3xl">
+              <p className="mono text-accent">{t('hero.eyebrow')}</p>
+              <h1 className="mt-4 text-4xl leading-[1.03] sm:text-5xl lg:text-6xl">{t('hero.title')}</h1>
+              <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">{t('hero.subtitle')}</p>
             </div>
-            {filtered.length === 0 ? <div className="mt-4 rounded-2xl border border-dashed border-[#e3e3e3] p-8 text-center"><p className="body-3">{tr('noJobs')}</p><button onClick={() => { setQ(''); setLoc('all'); setType('all') }} className="button-sm mt-4 rounded-xl bg-[#181818] px-3 py-2 text-white">{tr('clearFilters')}</button></div> : (
-              <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">{filtered.map(jobCard)}</div>
-            )}
-            {selected && (
-              <article className="mt-6 rounded-2xl border border-[#1D4ED8] p-4 sm:p-6">
-                <div className="flex flex-wrap justify-between gap-2"><h2 className="heading-6">{selected.title}</h2><span className="caption-5 text-[#777]">{tr('posted')}: {selected.posted}</span></div>
-                <p className="body-6 mt-2 text-[#555]">{selected.company} · {selected.location} · {tr(selected.type)} · ${selected.salaryMin.toLocaleString()} – ${selected.salaryMax.toLocaleString()}</p>
-                <p className="body-3 mt-4">{selected.description}</p>
-                <div className="mt-3 flex flex-wrap gap-2">{selected.skills.map(s => <span key={s} className="caption-4 rounded-full bg-[#f5f5f5] px-2 py-1">{s}</span>)}</div>
-                <div className="mt-4 flex flex-wrap gap-2"><button onClick={() => setShowApply(v => !v)} className="button-md rounded-xl bg-[#1D4ED8] px-3 py-2 text-white active:scale-[0.98]">{tr('apply')}</button><button onClick={() => setCompany(selected.company)} className="button-md rounded-xl border border-[#e3e3e3] px-3 py-2">{tr('viewCompany')}</button><button onClick={() => setSelected(null)} className="button-md rounded-xl border border-[#e3e3e3] px-3 py-2">{tr('cancel')}</button></div>
-                {co && <div className="mt-4 rounded-xl bg-[#EFF6FF] p-4"><h3 className="title-2 font-semibold">{tr('aboutCompany')}: {co.name}</h3><p className="body-6 mt-2">{co.about}</p><p className="caption-2 mt-2 text-[#555]">{co.industry} · {co.size} · {co.location}</p></div>}
-                {showApply && (
-                  <div className="mt-4 rounded-xl border border-[#e3e3e3] p-4">
-                    <h3 className="title-2 font-semibold">{tr('applyTitle')}</h3>
-                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                      <label className="block"><span className="title-4">Name</span><input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} className="mt-2 w-full rounded-xl border border-[#e3e3e3] px-3 py-2 text-sm" />{errors.name && <span className="caption-2 text-[#B91C1C]">{errors.name}</span>}</label>
-                      <label className="block"><span className="title-4">Email</span><input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} className="mt-2 w-full rounded-xl border border-[#e3e3e3] px-3 py-2 text-sm" dir="ltr" />{errors.email && <span className="caption-2 text-[#B91C1C]">{errors.email}</span>}</label>
-                      <label className="block sm:col-span-2"><span className="title-4">{tr('resumeReq')}</span><input value={form.resume} onChange={e => setForm({ ...form, resume: e.target.value })} placeholder="https://" className="mt-2 w-full rounded-xl border border-[#e3e3e3] px-3 py-2 text-sm" dir="ltr" />{errors.resume && <span className="caption-2 text-[#B91C1C]">{errors.resume}</span>}</label>
-                      <label className="block sm:col-span-2"><span className="title-4">{tr('coverLetter')}</span><textarea value={form.cover} onChange={e => setForm({ ...form, cover: e.target.value })} rows={3} className="mt-2 w-full rounded-xl border border-[#e3e3e3] px-3 py-2 text-sm" /></label>
+            <form onSubmit={search} className="mt-8 flex max-w-3xl flex-col gap-2 rounded-[var(--radius)] border border-line bg-panel p-2 sm:flex-row">
+              <label className="sr-only" htmlFor="role">{t('hero.search')}</label>
+              <div className="flex flex-1 items-center gap-2 px-2">
+                <MagnifyingGlass size={16} className="text-muted" />
+                <input id="role" value={role} onChange={(e) => setRole(e.target.value)} placeholder={t('hero.searchPlaceholder')} className="w-full bg-transparent py-2 text-sm outline-none placeholder:text-muted/70" />
+              </div>
+              <div className="flex flex-1 items-center gap-2 border-t border-line px-2 sm:border-s sm:border-t-0">
+                <MapPin size={16} className="text-muted" />
+                <label className="sr-only" htmlFor="city">{t('hero.where')}</label>
+                <input id="city" value={city} onChange={(e) => setCity(e.target.value)} placeholder={t('hero.wherePlaceholder')} className="w-full bg-transparent py-2 text-sm outline-none placeholder:text-muted/70" />
+              </div>
+              <button type="submit" className="rounded-[var(--radius)] bg-accent px-5 py-2.5 text-sm font-semibold text-onaccent">{t('hero.button')}</button>
+            </form>
+            <p className="mono mt-3 text-muted">{t('hero.proof')}</p>
+          </div>
+
+          <div id="jobs" className="mx-auto max-w-6xl px-5 pb-14">
+            <div className="flex items-center justify-between border-b border-line pb-2">
+              <p className="mono text-accent">{t('jobs.label')}</p>
+              <p className="mono text-muted">{t('jobs.salary')}</p>
+            </div>
+            <ul className="divide-y divide-line">
+              {jobs.map((j) => (
+                <li key={j.title} className="group grid gap-2 py-4 sm:grid-cols-[1fr_auto] sm:items-center sm:gap-6">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-base font-semibold group-hover:text-accent">{j.title}</h3>
+                      <span className="mono rounded-full border border-line px-2 py-0.5 text-muted">{j.tag}</span>
                     </div>
-                    <button onClick={submit} className="button-md mt-4 rounded-xl bg-[#1D4ED8] px-3 py-2 text-white active:scale-[0.98]">{tr('sendApplication')}</button>
+                    <p className="mt-1 text-sm text-ink/75">{j.company} · {j.meta}</p>
                   </div>
-                )}
-              </article>
-            )}
-          </section>
-        )}
-        {tab === 'saved' && (
-          <section>
-            <h2 className="heading-5">{tr('saved')} ({saved.length})</h2>
-            {saved.length === 0 ? <div className="mt-4 rounded-2xl border border-dashed border-[#e3e3e3] p-8 text-center"><p className="body-3">{tr('savedEmpty')}</p></div> : <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">{seedJobs.filter(j => saved.includes(j.id)).map(jobCard)}</div>}
-          </section>
-        )}
-        {tab === 'applications' && (
-          <section>
-            <h2 className="heading-5">{tr('myApplications')} ({apps.length})</h2>
-            {apps.length === 0 ? <div className="mt-4 rounded-2xl border border-dashed border-[#e3e3e3] p-8 text-center"><p className="body-3">{tr('noApplications')}</p></div> : (
-              <ul className="mt-4 space-y-4">{apps.map(a => <li key={a.id} className="rounded-2xl border border-[#e3e3e3] p-4"><p className="title-3 font-semibold">{a.jobTitle}</p><p className="body-6 mt-1 text-[#555]">{a.company} · {a.name} · {a.email} · {a.date}</p></li>)}</ul>
-            )}
-          </section>
-        )}
-        <section className="mt-16 rounded-2xl bg-[#181818] p-8 text-white"><p className="heading-3 max-w-[680px]">{tr('tagline')}</p></section>
+                  <div className="flex items-center justify-between gap-6 sm:flex-col sm:items-end sm:gap-1">
+                    <p className="text-sm font-semibold text-accent">{j.salary}</p>
+                    <p className="mono text-muted">{j.reply}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 flex flex-col items-start gap-4 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
+              <img src="/photos/interview.jpg" alt={t('hero.photoAlt')} className="h-24 w-full rounded-[var(--radius)] object-cover sm:w-64" loading="lazy" />
+              <p className="text-xs text-muted">{t('hero.caption')} · {t('misc.demo')}</p>
+            </div>
+          </div>
+        </section>
+
+        <section className="border-b border-line bg-panel">
+          <div className="mx-auto grid max-w-6xl grid-cols-2 divide-line px-5 py-8 sm:grid-cols-4 sm:divide-x">
+            {stats.map((s) => (
+              <div key={s.label} className="px-1 py-2 sm:px-5">
+                <p className="text-2xl font-extrabold text-accent sm:text-3xl">{s.value}</p>
+                <p className="mt-1 text-xs leading-snug text-muted">{s.label}</p>
+              </div>
+            ))}
+          </div>
+          <p className="mono mx-auto max-w-6xl px-5 pb-5 text-muted">{t('stats.note')}</p>
+        </section>
+
+        <section className="mx-auto max-w-6xl px-5 py-16">
+          <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr] lg:items-center">
+            <div>
+              <p className="mono text-accent">{t('problem.eyebrow')}</p>
+              <h2 className="mt-3 text-3xl sm:text-4xl">{t('problem.title')}</h2>
+              <p className="mt-3 leading-relaxed text-muted">{t('problem.text')}</p>
+              <img src="/photos/team.jpg" alt="" className="mt-6 h-44 w-full rounded-[var(--radius)] object-cover" loading="lazy" />
+            </div>
+            <div className="space-y-4">
+              {problems.map((p) => (
+                <div key={p.title} className="border-s-2 border-accent bg-panel px-5 py-4">
+                  <h3 className="text-base font-semibold">{p.title}</h3>
+                  <p className="mt-1 text-sm leading-relaxed text-muted">{p.text}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="features" className="border-y border-line bg-panel py-16">
+          <div className="mx-auto max-w-6xl px-5">
+            <p className="mono text-accent">{t('features.eyebrow')}</p>
+            <h2 className="mt-3 max-w-xl text-3xl sm:text-4xl">{t('features.title')}</h2>
+            <div className="mt-9 grid gap-x-10 gap-y-7 sm:grid-cols-2">
+              {features.map((f) => (
+                <article key={f.title} className="flex gap-4">
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                  <div>
+                    <h3 className="text-base font-semibold">{f.title}</h3>
+                    <p className="mt-1 text-sm leading-relaxed text-muted">{f.text}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section id="how" className="mx-auto max-w-6xl px-5 py-16">
+          <p className="mono text-accent">{t('steps.eyebrow')}</p>
+          <h2 className="mt-3 max-w-xl text-3xl sm:text-4xl">{t('steps.title')}</h2>
+          <ol className="mt-9 grid gap-5 md:grid-cols-3">
+            {steps.map((s, i) => (
+              <li key={s.title} className="rounded-[var(--radius)] border border-line bg-panel p-5">
+                <span className="mono text-accent">0{i + 1}</span>
+                <h3 className="mt-2 text-base font-semibold">{s.title}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-muted">{s.text}</p>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="border-y border-line bg-panel py-16">
+          <div className="mx-auto max-w-6xl px-5">
+            <p className="mono text-accent">{t('social.eyebrow')}</p>
+            <h2 className="mt-3 max-w-xl text-3xl sm:text-4xl">{t('social.title')}</h2>
+            <div className="mt-9 grid gap-6 md:grid-cols-3">
+              {quotes.map((q) => (
+                <figure key={q.name} className="rounded-[var(--radius)] border border-line bg-paper p-5">
+                  <blockquote className="text-sm leading-relaxed">“{q.quote}”</blockquote>
+                  <figcaption className="mt-4 flex items-center gap-3">
+                    <img src={`/photos/${q.avatar}`} alt="" className="size-9 rounded-full object-cover" loading="lazy" />
+                    <div>
+                      <p className="text-sm font-semibold">{q.name}</p>
+                      <p className="mono text-muted">{q.role}</p>
+                    </div>
+                  </figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+        <Pricing t={t} list={list} />
+        <Faq t={t} list={list} />
+        <FinalCta t={t} list={list} lead={lead} photo="cta-job.jpg" />
       </main>
-      <footer className="border-t border-[#e3e3e3] py-8"><div className="mx-auto flex max-w-6xl flex-wrap justify-between gap-4 px-4"><p className="caption-2 text-[#777]">{tr('footerNote')}</p><div className="flex gap-4"><a href="#" className="caption-2">{tr('privacy')}</a><a href="#" className="caption-2">{tr('terms')}</a></div></div></footer>
+      <SiteFooter t={t} list={list} brand="Shortlist" onLegal={setLegal} />
+      <LegalDialog t={t} list={list} legal={legal} onClose={() => setLegal('')} />
+      {cookieOpen && <CookieBar t={t} list={list} onClose={closeCookie} />}
     </div>
   )
 }

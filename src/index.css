@@ -1,27 +1,27 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700;800&family=Roboto+Mono:wght@400;500&family=Noto+Kufi+Arabic:wght@400;700&display=swap');
 @import 'tailwindcss';
-@theme { --font-sans: 'Manrope', system-ui, sans-serif; --color-accent: #1D4ED8; --color-accent-soft: #EFF6FF; }
-html { font-family: var(--font-sans); }
-body { background: #fff; color: #181818; }
-h1,h2,h3,h4 { text-wrap: balance; } p { text-wrap: pretty; }
-.heading-1 { font-size: var(--text-6xl); line-height: 1; font-weight: 600; }
-.heading-3 { font-size: var(--text-4xl); line-height: 2.5rem; font-weight: 600; }
-.heading-5 { font-size: var(--text-2xl); line-height: 2rem; font-weight: 600; }
-.heading-6 { font-size: var(--text-xl); line-height: 1.75rem; font-weight: 600; }
-.title-1 { font-size: var(--text-xl); line-height: 1.75rem; font-weight: 500; }
-.title-2 { font-size: var(--text-lg); line-height: 1.75rem; font-weight: 500; }
-.title-3 { font-size: var(--text-base); line-height: 1.5rem; font-weight: 500; }
-.title-4 { font-size: var(--text-sm); line-height: 1.25rem; font-weight: 500; }
-.body-3 { font-size: var(--text-base); line-height: 1.5rem; font-weight: 400; }
-.body-5 { font-size: var(--text-sm); line-height: 1.25rem; font-weight: 500; }
-.body-6 { font-size: var(--text-sm); line-height: 1.25rem; font-weight: 400; }
-.button-md { font-size: var(--text-base); line-height: 1.5rem; font-weight: 600; }
-.button-sm { font-size: var(--text-sm); line-height: 1.25rem; font-weight: 600; }
-.caption-2 { font-size: var(--text-sm); line-height: 1.25rem; font-weight: 400; }
-.caption-4 { font-size: var(--text-xs); line-height: 1rem; font-weight: 500; }
-.caption-5 { font-size: var(--text-xs); line-height: 1rem; font-weight: 400; }
-.hero-gradient { background: linear-gradient(to left, #000000, #666666); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.motion-base { transition-timing-function: cubic-bezier(0.22,1,0.36,1); transition-duration: 500ms; }
-.motion-hover { transition-timing-function: cubic-bezier(0.22,1,0.36,1); transition-duration: 300ms; }
-:focus-visible { outline: 2px solid #1D4ED8; outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { *,*::before,*::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
+
+@theme {
+  --font-display: 'Archivo', 'Noto Kufi Arabic', system-ui, sans-serif;
+  --font-sans: 'Archivo', 'Noto Kufi Arabic', system-ui, sans-serif;
+  --font-mono: 'Roboto Mono', ui-monospace, monospace;
+  --color-paper: #15171c;
+  --color-panel: #1d2027;
+  --color-ink: #f2f0eb;
+  --color-muted: #9a9ba3;
+  --color-line: #2c3038;
+  --color-accent: #f2b21a;
+  --color-onaccent: #1a1405;
+  --radius: 4px;
+}
+
+html { scroll-behavior: smooth; }
+body { background-color: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; letter-spacing: -0.03em; font-weight: 700; }
+p { text-wrap: pretty; }
+html[dir='rtl'] body { font-family: 'Noto Kufi Arabic', system-ui, sans-serif; }
+.mono { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+html[dir='rtl'] .mono { font-family: 'Noto Kufi Arabic', system-ui, sans-serif; letter-spacing: 0; text-transform: none; }
+.beam { background: radial-gradient(700px 260px at 12% 0%, rgba(242,178,26,0.14), transparent 65%); }
+:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; } }
